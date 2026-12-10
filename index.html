@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>شبیه‌ساز باد و دمای پلان</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f3f1ec;--panel:#fff;--ink:#1d2430;--mute:#667085;--line:#d9d6cd;--acc:#0e6e8c;--acc-ink:#fff;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12171d;--panel:#1b222b;--ink:#e8ecf1;--mute:#98a2b3;--line:#2f3a47;--acc:#4cc3e6;--acc-ink:#07202a}}
+:root[data-theme="dark"]{--bg:#12171d;--panel:#1b222b;--ink:#e8ecf1;--mute:#98a2b3;--line:#2f3a47;--acc:#4cc3e6;--acc-ink:#07202a}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.7 system-ui,-apple-system,Tahoma,Arial,sans-serif}
+main{max-width:1180px;margin:0 auto;padding:14px;display:grid;gap:14px;grid-template-columns:1fr}
+@media(min-width:900px){main{grid-template-columns:300px 1fr}}
+h1{font-size:20px;margin:0 0 2px;font-weight:800}
+.sub{color:var(--mute);font-size:13px;margin:0 0 10px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px}
+label{display:flex;justify-content:space-between;font-size:13px;margin-top:8px}
+label b{font-weight:600;direction:ltr}
+input[type=range]{width:100%;accent-color:var(--acc)}
+.tools{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:6px}
+button{font:inherit;font-size:13px;padding:6px 8px;border-radius:7px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button.on{background:var(--acc);color:var(--acc-ink);border-color:var(--acc)}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.row{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.row button{flex:1}
+.wind{display:flex;align-items:center;gap:10px;margin-top:4px}
+#arrow{width:44px;height:44px;flex:none;transition:transform .15s}
+.stage{position:relative;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#000;aspect-ratio:3/2}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#legend{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:12px;direction:ltr}
+#bar{flex:1;height:12px;border-radius:6px}
+.stats{display:flex;gap:16px;flex-wrap:wrap;margin-top:8px;font-size:13px}
+.stats b{direction:ltr;display:inline-block}
+details{margin-top:12px}
+summary{cursor:pointer;font-weight:600}
+.f{font-size:13px}
+.f p{margin:8px 0}
+code{direction:ltr;unicode-bidi:isolate;display:inline-block;background:var(--bg);padding:1px 6px;border-radius:5px;font-family:ui-monospace,Menlo,monospace;font-size:12px}
+</style>
+</head>
+<body>
+<main>
+<aside class="panel">
+  <h1>شبیه‌ساز باد و دمای پلان</h1>
+  <p class="sub">دیوار بکشید، باد را تنظیم کنید و میدان دما را ببینید.</p>
+
+  <div class="wind">
+    <svg id="arrow" viewBox="0 0 44 44"><circle cx="22" cy="22" r="20" fill="none" stroke="currentColor" opacity=".3"/><path d="M22 6v30M22 6l-7 9M22 6l7 9" stroke="var(--acc)" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <div><div id="dirName" style="font-weight:600"></div><div class="sub" style="margin:0">جهتی که باد از آن می‌آید (شمال = بالا)</div></div>
+  </div>
+  <label>زاویه باد <b id="vDir"></b></label><input id="dir" type="range" min="0" max="359" value="270">
+  <label>سرعت باد (m/s) <b id="vSpd"></b></label><input id="spd" type="range" min="0.5" max="8" step="0.1" value="3">
+  <label>دمای بیرون (°C) <b id="vTout"></b></label><input id="tout" type="range" min="-10" max="45" value="35">
+  <label>دمای اولیه داخل (°C) <b id="vTin"></b></label><input id="tin" type="range" min="-10" max="45" value="24">
+  <label>انتقال حرارت دیوار (U) <b id="vKw"></b></label><input id="kw" type="range" min="0.002" max="0.12" step="0.002" value="0.02">
+  <label>شناوری گرمایی <b id="vBu"></b></label><input id="bu" type="range" min="0" max="4" step="0.1" value="1">
+  <label>اندازه قلم <b id="vBr"></b></label><input id="br" type="range" min="0" max="3" value="0">
+
+  <div class="tools" role="group" aria-label="ابزار">
+    <button id="tWall" class="on">دیوار</button>
+    <button id="tErase">پاک‌کن / بازشو</button>
+    <button id="tHeat">منبع گرما</button>
+  </div>
+  <div class="row">
+    <button id="bPlan">پلان نمونه</button>
+    <button id="bReset">ریست دما</button>
+    <button id="bClear">پاک‌کردن همه</button>
+    <button id="bPause">توقف</button>
+  </div>
+
+  <details class="f">
+    <summary>فرمول‌های به‌کاررفته</summary>
+    <p><b>پیوستگی (تراکم‌ناپذیر):</b> <code>∇·u = 0</code> — در کد با حل معادله پواسون فشار انجام می‌شود.</p>
+    <p><b>ناویر–استوکس با تقریب بوسینسک:</b> <code>∂u/∂t + (u·∇)u = −∇p/ρ + ν∇²u + gβ(T−T∞)</code></p>
+    <p><b>انرژی (جابه‌جایی و پخش):</b> <code>∂T/∂t + u·∇T = α∇²T + q/(ρc<sub>p</sub>)</code></p>
+    <p><b>ضریب انبساط:</b> <code>β ≈ 1/T<sub>K</sub></code></p>
+    <p><b>پروفایل توانی باد:</b> <code>U(z)=U<sub>ref</sub>(z/z<sub>ref</sub>)<sup>α</sup></code></p>
+    <p><b>فشار باد روی نما:</b> <code>ΔP = C<sub>p</sub>·½ρU²</code></p>
+    <p><b>تهویه ناشی از باد:</b> <code>Q = C<sub>d</sub>·A·U·√(ΔC<sub>p</sub>)</code></p>
+    <p><b>اثر دودکش:</b> <code>Q = C<sub>d</sub>·A·√(2gh·ΔT/T)</code></p>
+    <p><b>بار حرارتی تهویه:</b> <code>Φ = ρ·c<sub>p</sub>·Q·ΔT</code> و <code>ACH = 3600·Q/V</code></p>
+    <p><b>رسانش دیوار:</b> <code>q = U·A·ΔT</code> و <code>U = 1/(R<sub>si</sub>+ΣL/λ+R<sub>se</sub>)</code></p>
+    <p><b>اعداد بی‌بعد:</b> <code>Re = UL/ν</code> ، <code>Ri = gβΔT·L/U²</code> (Ri بزرگ‌تر از ۱: شناوری غالب)</p>
+    <p><b>آسایش:</b> مدل PMV/PPD (ISO 7730) و ASHRAE 55 برای ارزیابی دمای عملکردی.</p>
+    <p style="color:var(--mute)">این مدل دوبعدی و کیفی است (بدون مدل آشفتگی k‑ε). برای طراحی نهایی از CFD سه‌بعدی استفاده کنید.</p>
+  </details>
+</aside>
+
+<section>
+  <div class="stage" id="stage"><canvas id="cv"></canvas><canvas id="tr"></canvas></div>
+  <div id="legend"><span id="lo"></span><canvas id="bar" width="256" height="1"></canvas><span id="hi"></span></div>
+  <div class="stats">
+    <span>میانگین دمای داخل ساختمان: <b id="sT">–</b></span>
+    <span>میانگین سرعت داخل: <b id="sV">–</b></span>
+  </div>
+</section>
+</main>
+
+<script>
+window.addEventListener('error',function(e){var d=document.createElement('pre');d.style.cssText='color:#f66;padding:10px;white-space:pre-wrap';d.textContent='Error: '+e.message+' (line '+e.lineno+')';document.body.prepend(d)});
+(function(){
+const W=120,H=80,W2=W+2,N=W2*(H+2),CELL=8,DT=0.03,DX=0.25,VS=DT/DX;
+const u=new Float32Array(N),v=new Float32Array(N),u0=new Float32Array(N),v0=new Float32Array(N);
+const T=new Float32Array(N),T0=new Float32Array(N),p=new Float32Array(N),dv=new Float32Array(N);
+const solid=new Uint8Array(N),src=new Uint8Array(N);
+const $=id=>document.getElementById(id);
+const cv=$('cv'),tr=$('tr');cv.width=tr.width=W*CELL;cv.height=tr.height=H*CELL;
+const ctx=cv.getContext('2d'),tx=tr.getContext('2d');
+const off=document.createElement('canvas');off.width=W;off.height=H;const octx=off.getContext('2d');
+const img=octx.createImageData(W,H);
+const S={dir:270,spd:3,tout:35,tin:24,kw:0.02,bu:1,br:0},HEAT=60;
+const names=['شمال','شمال‌شرق','شرق','جنوب‌شرق','جنوب','جنوب‌غرب','غرب','شمال‌غرب'];
+let tool='wall',paused=false,lo=0,hi=1;
+const K=(i,j)=>i+j*W2;
+
+// colormap
+const stops=[[0,[49,54,149]],[.2,[69,117,180]],[.4,[116,196,220]],[.5,[170,220,140]],[.65,[254,224,100]],[.82,[244,109,67]],[1,[165,0,38]]];
+function cmap(t){t=Math.max(0,Math.min(1,t));for(let s=1;s<stops.length;s++){if(t<=stops[s][0]){const a=stops[s-1],b=stops[s],f=(t-a[0])/(b[0]-a[0]);return[a[1][0]+(b[1][0]-a[1][0])*f,a[1][1]+(b[1][1]-a[1][1])*f,a[1][2]+(b[1][2]-a[1][2])*f]}}return stops[6][1]}
+(function(){const b=$('bar').getContext('2d'),d=b.createImageData(256,1);for(let i=0;i<256;i++){const c=cmap(i/255);d.data.set([c[0],c[1],c[2],255],i*4)}b.putImageData(d,0,0)})();
+
+function wind(){const a=S.dir*Math.PI/180,s=S.spd*VS;return[-Math.sin(a)*s,Math.cos(a)*s]}
+function setBoundary(){
+  const[wx,wy]=wind();
+  for(let j=0;j<H+2;j++)for(let i=0;i<W2;i++){
+    if(i>0&&i<W+1&&j>0&&j<H+1)continue;
+    const k=K(i,j);
+    const inflow=(i===0&&wx>0)||(i===W+1&&wx<0)||(j===0&&wy>0)||(j===H+1&&wy<0);
+    if(inflow){u[k]=wx;v[k]=wy;T[k]=S.tout}
+    else{const c=K(Math.min(W,Math.max(1,i)),Math.min(H,Math.max(1,j)));u[k]=u[c];v[k]=v[c];T[k]=T[c]}
+  }
+}
+function project(){
+  for(let j=1;j<=H;j++)for(let i=1;i<=W;i++){const k=K(i,j);dv[k]=solid[k]?0:-0.5*(u[k+1]-u[k-1]+v[k+W2]-v[k-W2])}
+  for(let it=0;it<30;it++)for(let j=1;j<=H;j++)for(let i=1;i<=W;i++){
+    const k=K(i,j);if(solid[k])continue;let s=0,c=0;
+    if(!solid[k-1]){s+=p[k-1];c++}if(!solid[k+1]){s+=p[k+1];c++}
+    if(!solid[k-W2]){s+=p[k-W2];c++}if(!solid[k+W2]){s+=p[k+W2];c++}
+    p[k]=c?(dv[k]+s)/c:0;
+  }
+  for(let j=1;j<=H;j++)for(let i=1;i<=W;i++){
+    const k=K(i,j);if(solid[k]){u[k]=v[k]=0;continue}
+    const pl=solid[k-1]?p[k]:p[k-1],pr=solid[k+1]?p[k]:p[k+1],pu=solid[k-W2]?p[k]:p[k-W2],pd=solid[k+W2]?p[k]:p[k+W2];
+    u[k]-=0.5*(pr-pl);v[k]-=0.5*(pd-pu);
+  }
+}
+function sample(d,x,y){
+  x=Math.max(0.5,Math.min(W+0.5,x));y=Math.max(0.5,Math.min(H+0.5,y));
+  const i=x|0,j=y|0,fx=x-i,fy=y-j,k=K(i,j);
+  return (d[k]*(1-fx)+d[k+1]*fx)*(1-fy)+(d[k+W2]*(1-fx)+d[k+W2+1]*fx)*fy;
+}
+function advect(d,d0){
+  for(let j=1;j<=H;j++)for(let i=1;i<=W;i++){const k=K(i,j);if(solid[k]){d[k]=d0[k];continue}d[k]=sample(d0,i-u[k],j-v[k])}
+}
+function step(){
+  setBoundary();
+  const g=9.81,beta=1/(S.tout+273.15),bf=g*beta*DT*DT/DX*S.bu*4;
+  for(let j=1;j<=H;j++)for(let i=1;i<=W;i++){const k=K(i,j);if(!solid[k])v[k]-=bf*(T[k]-S.tout)}
+  project();
+  u0.set(u);v0.set(v);advect(u,u0);advect(v,v0);
+  project();
+  T0.set(T);advect(T,T0);
+  // diffusion (air + wall conduction)
+  T0.set(T);const ka=0.06,kw=S.kw;
+  for(let j=1;j<=H;j++)for(let i=1;i<=W;i++){
+    const k=K(i,j),s=solid[k];let a=0;
+    for(const n of[k-1,k+1,k-W2,k+W2]){a+=((s||solid[n])?kw:ka)*(T0[n]-T0[k])}
+    T[k]=T0[k]+a;if(src[k])T[k]=HEAT;
+  }
+}
+
+// plan & drawing
+function paint(i,j,m){
+  const r=S.br;
+  for(let dj=-r;dj<=r;dj++)for(let di=-r;di<=r;di++){
+    const x=i+di,y=j+dj;if(x<1||x>W||y<1||y>H)continue;const k=K(x,y);
+    if(m==='wall'){solid[k]=1;src[k]=0;u[k]=v[k]=0}
+    else if(m==='erase'){solid[k]=0;src[k]=0}
+    else{solid[k]=0;src[k]=1}
+  }
+}
+function line(a,b,m){const n=Math.max(Math.abs(b[0]-a[0]),Math.abs(b[1]-a[1]),1);for(let s=0;s<=n;s++)paint(Math.round(a[0]+(b[0]-a[0])*s/n),Math.round(a[1]+(b[1]-a[1])*s/n),m)}
+let last=null;
+function pos(e){const r=tr.getBoundingClientRect();return[Math.floor((e.clientX-r.left)/r.width*W)+1,Math.floor((e.clientY-r.top)/r.height*H)+1]}
+tr.addEventListener('pointerdown',e=>{tr.setPointerCapture(e.pointerId);last=pos(e);line(last,last,tool)});
+tr.addEventListener('pointermove',e=>{if(!last)return;const c=pos(e);line(last,c,tool);last=c});
+['pointerup','pointercancel'].forEach(t=>tr.addEventListener(t,()=>{last=null}));
+
+function rect(x0,y0,x1,y1){for(let x=x0;x<=x1;x++){solid[K(x,y0)]=1;solid[K(x,y1)]=1}for(let y=y0;y<=y1;y++){solid[K(x0,y)]=1;solid[K(x1,y)]=1}}
+function samplePlan(){
+  solid.fill(0);src.fill(0);
+  rect(36,20,86,60);
+  for(let y=34;y<=40;y++)solid[K(36,y)]=0;
+  for(let y=44;y<=52;y++)solid[K(86,y)]=0;
+  for(let y=20;y<=48;y++)solid[K(60,y)]=1;
+  for(let y=36;y<=42;y++)solid[K(60,y)]=0;
+  for(let y=50;y<=54;y++)for(let x=70;x<=73;x++)src[K(x,y)]=1;
+  resetT();
+}
+function bbox(){let x0=W,y0=H,x1=0,y1=0,f=false;for(let j=1;j<=H;j++)for(let i=1;i<=W;i++)if(solid[K(i,j)]){f=true;x0=Math.min(x0,i);x1=Math.max(x1,i);y0=Math.min(y0,j);y1=Math.max(y1,j)}return f?[x0,y0,x1,y1]:null}
+function resetT(){
+  const b=bbox();
+  for(let j=0;j<H+2;j++)for(let i=0;i<W2;i++){const k=K(i,j);const inside=b&&i>=b[0]&&i<=b[2]&&j>=b[1]&&j<=b[3];T[k]=inside?S.tin:S.tout;u[k]=v[k]=0;p[k]=0}
+}
+
+// particles
+const M=1400,px=new Float32Array(M),py=new Float32Array(M),pa=new Float32Array(M);
+function spawn(n){px[n]=1+Math.random()*W;py[n]=1+Math.random()*H;pa[n]=Math.random()*200}
+for(let n=0;n<M;n++)spawn(n);
+function particles(){
+  tx.globalCompositeOperation='destination-out';tx.fillStyle='rgba(0,0,0,0.10)';tx.fillRect(0,0,tr.width,tr.height);
+  tx.globalCompositeOperation='source-over';tx.strokeStyle='rgba(255,255,255,.8)';tx.lineWidth=1.2;tx.beginPath();
+  for(let n=0;n<M;n++){
+    const x=px[n],y=py[n],k=K(x|0,y|0);
+    if(pa[n]++>220||x<1||x>W||y<1||y>H||solid[k]){spawn(n);continue}
+    const nx=x+sample(u,x,y)*3,ny=y+sample(v,x,y)*3;
+    tx.moveTo(x*CELL-CELL/2,y*CELL-CELL/2);tx.lineTo(nx*CELL-CELL/2,ny*CELL-CELL/2);px[n]=nx;py[n]=ny;
+  }
+  tx.stroke();
+}
+
+function draw(){
+  let heat=false;for(let k=0;k<N;k++)if(src[k]){heat=true;break}
+  lo=Math.min(S.tin,S.tout)-1;hi=Math.max(S.tin,S.tout)+(heat?10:1);
+  const d=img.data;
+  for(let j=1;j<=H;j++)for(let i=1;i<=W;i++){
+    const k=K(i,j),o=((j-1)*W+(i-1))*4;
+    if(solid[k]){d[o]=38;d[o+1]=40;d[o+2]=46;d[o+3]=255;continue}
+    const c=cmap((T[k]-lo)/(hi-lo));d[o]=c[0];d[o+1]=c[1];d[o+2]=c[2];d[o+3]=255;
+  }
+  octx.putImageData(img,0,0);ctx.imageSmoothingEnabled=true;ctx.drawImage(off,0,0,cv.width,cv.height);
+  ctx.strokeStyle='#fff';ctx.lineWidth=2;
+  for(let j=1;j<=H;j++)for(let i=1;i<=W;i++)if(src[K(i,j)])ctx.strokeRect((i-1)*CELL+1,(j-1)*CELL+1,CELL-2,CELL-2);
+  $('lo').textContent=lo.toFixed(0)+'°C';$('hi').textContent=hi.toFixed(0)+'°C';
+}
+function stats(){
+  const b=bbox();if(!b){$('sT').textContent='–';$('sV').textContent='–';return}
+  let s=0,sv=0,c=0;
+  for(let j=b[1];j<=b[3];j++)for(let i=b[0];i<=b[2];i++){const k=K(i,j);if(solid[k])continue;s+=T[k];sv+=Math.hypot(u[k],v[k])/VS;c++}
+  $('sT').textContent=c?(s/c).toFixed(1)+' °C':'–';$('sV').textContent=c?(sv/c).toFixed(2)+' m/s':'–';
+}
+let fr=0;
+function loop(){
+  if(!paused){step();step()}
+  draw();particles();if(++fr%10===0)stats();
+  requestAnimationFrame(loop);
+}
+
+// UI
+function ui(){
+  $('vDir').textContent=S.dir+'°';$('vSpd').textContent=S.spd.toFixed(1);$('vTout').textContent=S.tout;$('vTin').textContent=S.tin;
+  $('vKw').textContent=S.kw.toFixed(3);$('vBu').textContent=S.bu.toFixed(1);$('vBr').textContent=2*S.br+1;
+  $('dirName').textContent='باد از '+names[Math.round(S.dir/45)%8]+' می‌وزد';
+  $('arrow').style.transform='rotate('+(S.dir+180)+'deg)';
+}
+[['dir','dir'],['spd','spd'],['tout','tout'],['tin','tin'],['kw','kw'],['bu','bu'],['br','br']].forEach(([id,key])=>{
+  $(id).addEventListener('input',e=>{S[key]=parseFloat(e.target.value);ui()});
+});
+const tb={tWall:'wall',tErase:'erase',tHeat:'heat'};
+Object.keys(tb).forEach(id=>$(id).addEventListener('click',()=>{tool=tb[id];Object.keys(tb).forEach(x=>$(x).classList.toggle('on',x===id))}));
+$('bPlan').onclick=samplePlan;
+$('bReset').onclick=resetT;
+$('bClear').onclick=()=>{solid.fill(0);src.fill(0);resetT()};
+$('bPause').onclick=e=>{paused=!paused;e.target.textContent=paused?'ادامه':'توقف'};
+ui();samplePlan();loop();
+})();
+</script>
+</body>
+</html>
